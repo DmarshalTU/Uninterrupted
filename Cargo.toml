@@ -1,0 +1,21 @@
+[package]
+name = "uninterrupted"
+version = "0.1.0"
+edition = "2024"
+description = "A lightweight document reader server for seamless reading across devices"
+authors = ["DmarshalTU"]
+license = "MIT"
+repository = "https://github.com/DmarshalTU/Uninterrupted"
+
+[dependencies]
+axum = "0.7"
+tokio = { version = "1", features = ["full"] }
+tower = "0.4"
+tower-http = { version = "0.5", features = ["fs", "cors", "set-header"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+mime_guess = "2.0"
+walkdir = "2.4"
+tokio-util = { version = "0.7", features = ["io"] }
+futures = "0.3"
+urlencoding = "2.1"

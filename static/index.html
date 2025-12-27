@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uninterrupted - Document Reader</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            background-image: 
+                radial-gradient(at 20% 30%, rgba(91, 163, 255, 0.1) 0px, transparent 50%),
+                radial-gradient(at 80% 70%, rgba(118, 75, 162, 0.1) 0px, transparent 50%);
+            color: #e8e8e8;
+            min-height: 100vh;
+            padding: 1rem;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 3rem;
+            padding: 3rem 0 2rem;
+        }
+        .header h1 {
+            font-size: 3rem;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #5ba3ff 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+        .header p {
+            color: #999;
+            font-size: 1.1rem;
+            font-weight: 400;
+        }
+        .stats {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+            margin-top: 1.5rem;
+            flex-wrap: wrap;
+        }
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 0.25rem;
+        }
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #5ba3ff;
+        }
+        .stat-label {
+            font-size: 0.85rem;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .search-box {
+            margin-bottom: 2rem;
+            position: relative;
+        }
+        .search-box input {
+            width: 100%;
+            padding: 1rem 1rem 1rem 3rem;
+            background: rgba(26, 26, 26, 0.8);
+            border: 2px solid rgba(58, 58, 58, 0.5);
+            border-radius: 12px;
+            color: #e8e8e8;
+            font-size: 1rem;
+            transition: all 0.3s ease;
+            backdrop-filter: blur(10px);
+        }
+        .search-box input:focus {
+            outline: none;
+            border-color: #5ba3ff;
+            background: rgba(26, 26, 26, 0.95);
+            box-shadow: 0 0 0 4px rgba(91, 163, 255, 0.1);
+        }
+        .search-box input::placeholder {
+            color: #666;
+        }
+        .search-icon {
+            position: absolute;
+            left: 1rem;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1.2rem;
+            color: #666;
+            pointer-events: none;
+        }
+        .search-box input:focus + .search-icon {
+            color: #5ba3ff;
+        }
+        .documents-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+            padding: 0 0.5rem;
+        }
+        .documents-count {
+            font-size: 0.9rem;
+            color: #999;
+            font-weight: 500;
+        }
+        .documents-list {
+            display: grid;
+            gap: 1rem;
+        }
+        .document-item {
+            background: rgba(26, 26, 26, 0.6);
+            border: 1px solid rgba(58, 58, 58, 0.3);
+            border-radius: 12px;
+            padding: 1.25rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 1.25rem;
+            backdrop-filter: blur(10px);
+            position: relative;
+            overflow: hidden;
+        }
+        .document-item::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: linear-gradient(180deg, #5ba3ff, #764ba2);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .document-item:hover {
+            background: rgba(36, 36, 36, 0.8);
+            border-color: rgba(91, 163, 255, 0.5);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        }
+        .document-item:hover::before {
+            opacity: 1;
+        }
+        .document-item:active {
+            transform: translateY(0);
+        }
+        .document-icon {
+            font-size: 2.5rem;
+            width: 4rem;
+            height: 4rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(91, 163, 255, 0.1);
+            border-radius: 12px;
+            flex-shrink: 0;
+            border: 1px solid rgba(91, 163, 255, 0.2);
+            transition: all 0.3s;
+        }
+        .document-item:hover .document-icon {
+            background: rgba(91, 163, 255, 0.2);
+            transform: scale(1.05);
+        }
+        .document-info {
+            flex: 1;
+            min-width: 0;
+        }
+        .document-name {
+            font-size: 1.15rem;
+            font-weight: 600;
+            margin-bottom: 0.4rem;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            color: #fff;
+        }
+        .document-path {
+            font-size: 0.9rem;
+            color: #888;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-family: 'SF Mono', 'Monaco', monospace;
+        }
+        .breadcrumb {
+            margin-bottom: 1rem;
+            padding: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #999;
+        }
+        .breadcrumb a {
+            color: #5ba3ff;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+        .breadcrumb a:hover {
+            color: #7bb5ff;
+        }
+        .document-item[onclick*="navigateToDirectory"] {
+            cursor: pointer;
+        }
+        .document-item[onclick*="navigateToDirectory"]:hover .document-icon {
+            background: rgba(118, 75, 162, 0.2);
+        }
+        .document-type {
+            font-size: 0.75rem;
+            padding: 0.4rem 0.8rem;
+            background: rgba(91, 163, 255, 0.15);
+            border-radius: 6px;
+            color: #5ba3ff;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            border: 1px solid rgba(91, 163, 255, 0.2);
+        }
+        .loading {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: #666;
+        }
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+        .empty {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: #666;
+        }
+        .empty-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+            opacity: 0.5;
+        }
+        .empty h3 {
+            font-size: 1.25rem;
+            color: #999;
+            margin-bottom: 0.5rem;
+        }
+        .empty p {
+            color: #666;
+            font-size: 0.95rem;
+        }
+        .error {
+            background: rgba(255, 59, 48, 0.1);
+            border: 1px solid rgba(255, 59, 48, 0.3);
+            border-radius: 12px;
+            padding: 1.5rem;
+            text-align: center;
+            color: #ff6b6b;
+        }
+        .error-icon {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+        }
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            .header {
+                padding: 2rem 0 1.5rem;
+                margin-bottom: 2rem;
+            }
+            .stats {
+                gap: 1rem;
+            }
+            .stat-value {
+                font-size: 1.25rem;
+            }
+            .document-item {
+                padding: 1rem;
+                gap: 1rem;
+            }
+            .document-icon {
+                width: 3.5rem;
+                height: 3.5rem;
+                font-size: 2rem;
+            }
+            .document-name {
+                font-size: 1rem;
+            }
+            .document-path {
+                font-size: 0.85rem;
+            }
+        }
+        .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            gap: 1rem;
+        }
+        .filter-buttons {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+        .filter-btn {
+            padding: 0.5rem 1rem;
+            background: rgba(26, 26, 26, 0.8);
+            border: 1px solid rgba(58, 58, 58, 0.5);
+            border-radius: 8px;
+            color: #999;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 500;
+        }
+        .filter-btn:hover {
+            background: rgba(36, 36, 36, 0.8);
+            color: #ccc;
+        }
+        .filter-btn.active {
+            background: rgba(91, 163, 255, 0.2);
+            border-color: #5ba3ff;
+            color: #5ba3ff;
+        }
+        .qr-btn {
+            padding: 0.5rem 1rem;
+            background: rgba(26, 26, 26, 0.8);
+            border: 1px solid rgba(58, 58, 58, 0.5);
+            border-radius: 8px;
+            color: #5ba3ff;
+            font-size: 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .qr-btn:hover {
+            background: rgba(91, 163, 255, 0.1);
+            transform: scale(1.05);
+        }
+        .preview-popup, .qr-popup {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .preview-popup.active, .qr-popup.active {
+            display: flex;
+        }
+        .preview-content, .qr-content {
+            background: #1a1a1a;
+            border-radius: 12px;
+            max-width: 500px;
+            width: 100%;
+            max-height: 80vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(58, 58, 58, 0.5);
+        }
+        .preview-header, .qr-header {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(58, 58, 58, 0.5);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .preview-header h3, .qr-header h3 {
+            margin: 0;
+            color: #fff;
+            font-size: 1rem;
+        }
+        .preview-title {
+            color: #fff;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+        .preview-close, .qr-close {
+            background: none;
+            border: none;
+            color: #999;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0;
+            width: 2rem;
+            height: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        .preview-close:hover, .qr-close:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+        }
+        .preview-text {
+            padding: 1.5rem;
+            color: #ccc;
+            line-height: 1.6;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .qr-code-container {
+            padding: 2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 200px;
+        }
+        .qr-url {
+            padding: 1rem;
+            text-align: center;
+            color: #999;
+            font-size: 0.85rem;
+            font-family: 'SF Mono', 'Monaco', monospace;
+            word-break: break-all;
+        }
+        .document-item {
+            position: relative;
+        }
+        .document-preview-trigger {
+            position: absolute;
+            right: 4.5rem;
+            top: 50%;
+            transform: translateY(-50%);
+            opacity: 0;
+            transition: opacity 0.2s;
+            background: rgba(26, 26, 26, 0.9);
+            border: 1px solid rgba(58, 58, 58, 0.5);
+            border-radius: 6px;
+            padding: 0.4rem 0.6rem;
+            font-size: 0.75rem;
+            color: #999;
+            cursor: pointer;
+            pointer-events: none;
+        }
+        .document-item:hover .document-preview-trigger {
+            opacity: 1;
+            pointer-events: all;
+        }
+        @media (max-width: 768px) {
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .filter-buttons {
+                justify-content: center;
+            }
+            .qr-btn {
+                align-self: center;
+            }
+            .document-preview-trigger {
+                display: none;
+            }
+        }
+        @media (prefers-color-scheme: light) {
+            /* Optional: Add light mode support later */
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 Uninterrupted</h1>
+            <p>Continue reading your documents on any device</p>
+            <div class="stats" id="stats" style="display: none;">
+                <div class="stat-item">
+                    <div class="stat-value" id="total-docs">0</div>
+                    <div class="stat-label">Documents</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="pdf-count">0</div>
+                    <div class="stat-label">PDFs</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="md-count">0</div>
+                    <div class="stat-label">Markdown</div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="search-box">
+            <input type="text" id="search" placeholder="Search documents...">
+            <span class="search-icon">🔍</span>
+        </div>
+        
+        <div class="controls">
+            <div class="filter-buttons">
+                <button class="filter-btn active" data-filter="all">All</button>
+                <button class="filter-btn" data-filter="pdf">PDF</button>
+                <button class="filter-btn" data-filter="md">Markdown</button>
+                <button class="filter-btn" data-filter="txt">Text</button>
+                <button class="filter-btn" data-filter="html">HTML</button>
+            </div>
+            <button class="qr-btn" id="qr-btn" title="Show QR Code">📱</button>
+        </div>
+        
+        <div class="documents-header">
+            <div class="documents-count" id="documents-count">Loading...</div>
+        </div>
+        
+        <div id="documents" class="loading">Loading documents</div>
+        
+        <div class="preview-popup" id="preview-popup">
+            <div class="preview-content">
+                <div class="preview-header">
+                    <span class="preview-title" id="preview-title"></span>
+                    <button class="preview-close" onclick="closePreview()">×</button>
+                </div>
+                <div class="preview-text" id="preview-text">Loading...</div>
+            </div>
+        </div>
+        
+        <div class="qr-popup" id="qr-popup">
+            <div class="qr-content">
+                <div class="qr-header">
+                    <h3>Scan to open on your phone</h3>
+                    <button class="qr-close" onclick="closeQR()">×</button>
+                </div>
+                <div class="qr-code-container" id="qr-code-container"></div>
+                <div class="qr-url" id="qr-url"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const searchInput = document.getElementById('search');
+        const documentsDiv = document.getElementById('documents');
+        const documentsCount = document.getElementById('documents-count');
+        const statsDiv = document.getElementById('stats');
+        let allDocuments = [];
+        let currentFilter = 'all';
+        let autoRefreshInterval = null;
+
+        function getFileIcon(fileType, isDirectory) {
+            if (isDirectory) {
+                return '📁';
+            }
+            const icons = {
+                'pdf': '📄',
+                'md': '📝',
+                'markdown': '📝',
+                'qmd': '📝',
+                'txt': '📃',
+                'html': '🌐',
+                'htm': '🌐',
+            };
+            return icons[fileType] || '📄';
+        }
+
+        function updateStats(documents) {
+            const files = documents.filter(d => !d.is_directory);
+            const total = files.length;
+            const pdfs = files.filter(d => d.file_type === 'pdf').length;
+            const markdown = files.filter(d => d.file_type === 'md' || d.file_type === 'markdown' || d.file_type === 'qmd').length;
+            
+            document.getElementById('total-docs').textContent = total;
+            document.getElementById('pdf-count').textContent = pdfs;
+            document.getElementById('md-count').textContent = markdown;
+            
+            if (total > 0) {
+                statsDiv.style.display = 'flex';
+            }
+        }
+
+        function updateCount(filtered, total) {
+            if (filtered.length === total) {
+                documentsCount.textContent = `${total} document${total !== 1 ? 's' : ''}`;
+            } else {
+                documentsCount.textContent = `${filtered.length} of ${total} document${total !== 1 ? 's' : ''}`;
+            }
+        }
+
+        function renderDocuments(documents) {
+            if (documents.length === 0) {
+                const hasSearch = searchInput.value.trim().length > 0;
+                documentsDiv.innerHTML = `
+                    <div class="empty">
+                        <div class="empty-icon">${hasSearch ? '🔍' : '📭'}</div>
+                        <h3>${hasSearch ? 'No documents found' : 'No documents yet'}</h3>
+                        <p>${hasSearch ? 'Try a different search term' : 'Add PDF, Markdown, or text files to get started'}</p>
+                    </div>
+                `;
+                updateCount(0, allDocuments.length);
+                return;
+            }
+
+            documentsDiv.innerHTML = documents.map(doc => {
+                const onClick = doc.is_directory 
+                    ? `navigateToDirectory('${doc.path.replace(/'/g, "\\'")}')`
+                    : `openDocument('${doc.path.replace(/'/g, "\\'")}')`;
+                const previewBtn = doc.is_directory ? '' : `<div class="document-preview-trigger" onclick="event.stopPropagation(); showPreview('${doc.path.replace(/'/g, "\\'")}', '${escapeHtml(doc.name)}')">👁 Preview</div>`;
+                return `
+                <div class="document-item" onclick="${onClick}">
+                    <div class="document-icon">${getFileIcon(doc.file_type, doc.is_directory)}</div>
+                    <div class="document-info">
+                        <div class="document-name">${escapeHtml(doc.name)}</div>
+                        <div class="document-path">${escapeHtml(doc.path)}</div>
+                    </div>
+                    ${previewBtn}
+                    <div class="document-type">${doc.is_directory ? 'DIR' : doc.file_type}</div>
+                </div>
+            `;
+            }).join('');
+            
+            updateCount(documents, allDocuments.length);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function openDocument(path) {
+            window.location.href = `/view/${encodeURIComponent(path)}`;
+        }
+
+        function navigateToDirectory(path) {
+            // Update URL and reload documents for this directory
+            const url = new URL(window.location);
+            url.searchParams.set('dir', path);
+            window.location.href = url.toString();
+        }
+
+        // Get current directory from URL
+        function getCurrentDirectory() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('dir') || '';
+        }
+
+        // Add breadcrumb navigation
+        function updateBreadcrumb() {
+            const dir = getCurrentDirectory();
+            if (!dir) return;
+            
+            const parts = dir.split('/').filter(p => p);
+            let breadcrumb = '<div class="breadcrumb">';
+            breadcrumb += `<a href="?" onclick="event.preventDefault(); window.location.href='?'">Home</a>`;
+            
+            let currentPath = '';
+            parts.forEach(part => {
+                currentPath += (currentPath ? '/' : '') + part;
+                breadcrumb += ` / <a href="?dir=${encodeURIComponent(currentPath)}" onclick="event.preventDefault(); navigateToDirectory('${currentPath}')">${escapeHtml(part)}</a>`;
+            });
+            
+            breadcrumb += '</div>';
+            
+            const header = document.querySelector('.documents-header');
+            if (header && !header.querySelector('.breadcrumb')) {
+                header.insertAdjacentHTML('afterbegin', breadcrumb);
+            }
+        }
+
+        function filterDocuments(query, typeFilter = currentFilter) {
+            let filtered = allDocuments.filter(doc => 
+                doc.name.toLowerCase().includes(query.toLowerCase()) ||
+                doc.path.toLowerCase().includes(query.toLowerCase())
+            );
+            
+            if (typeFilter !== 'all') {
+                filtered = filtered.filter(doc => {
+                    if (typeFilter === 'md') {
+                        return doc.file_type === 'md' || doc.file_type === 'markdown' || doc.file_type === 'qmd';
+                    }
+                    if (typeFilter === 'html') {
+                        return doc.file_type === 'html' || doc.file_type === 'htm';
+                    }
+                    return doc.file_type === typeFilter;
+                });
+            }
+            
+            renderDocuments(filtered);
+        }
+
+        function showPreview(path, name) {
+            const popup = document.getElementById('preview-popup');
+            const title = document.getElementById('preview-title');
+            const text = document.getElementById('preview-text');
+            
+            title.textContent = name;
+            text.textContent = 'Loading preview...';
+            popup.classList.add('active');
+            
+            fetch(`/api/preview/${encodeURIComponent(path)}`)
+                .then(r => r.json())
+                .then(data => {
+                    text.textContent = data.preview || 'No preview available';
+                })
+                .catch(e => {
+                    text.textContent = 'Error loading preview';
+                });
+        }
+
+        function closePreview() {
+            document.getElementById('preview-popup').classList.remove('active');
+        }
+
+        function showQR() {
+            const popup = document.getElementById('qr-popup');
+            const container = document.getElementById('qr-code-container');
+            const urlEl = document.getElementById('qr-url');
+            
+            popup.classList.add('active');
+            container.innerHTML = '<div style="color: #999;">Loading QR code...</div>';
+            
+            fetch('/api/qr')
+                .then(r => r.json())
+                .then(data => {
+                    const url = data.url || window.location.origin;
+                    urlEl.textContent = url;
+                    
+                    // Use QR code library (qrcode.js via CDN)
+                    if (typeof QRCode !== 'undefined') {
+                        container.innerHTML = '';
+                        new QRCode(container, {
+                            text: url,
+                            width: 200,
+                            height: 200,
+                            colorDark: '#5ba3ff',
+                            colorLight: '#1a1a1a',
+                        });
+                    } else {
+                        // Load QR code library
+                        const script = document.createElement('script');
+                        script.src = 'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js';
+                        script.onload = () => {
+                            container.innerHTML = '';
+                            new QRCode(container, {
+                                text: url,
+                                width: 200,
+                                height: 200,
+                                colorDark: '#5ba3ff',
+                                colorLight: '#1a1a1a',
+                            });
+                        };
+                        document.head.appendChild(script);
+                    }
+                })
+                .catch(e => {
+                    container.innerHTML = '<div style="color: #ff6b6b;">Error loading QR code</div>';
+                });
+        }
+
+        function closeQR() {
+            document.getElementById('qr-popup').classList.remove('active');
+        }
+
+        // Filter buttons
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                e.target.classList.add('active');
+                currentFilter = e.target.dataset.filter;
+                filterDocuments(searchInput.value, currentFilter);
+            });
+        });
+
+        // QR button
+        document.getElementById('qr-btn').addEventListener('click', showQR);
+
+        searchInput.addEventListener('input', (e) => {
+            filterDocuments(e.target.value, currentFilter);
+        });
+
+        // Auto-refresh every 30 seconds (only when page is visible)
+        function refreshDocuments() {
+            // Don't refresh if page is hidden
+            if (document.hidden) return;
+            
+            const dir = getCurrentDirectory();
+            const url = dir ? `/api/documents?dir=${encodeURIComponent(dir)}` : '/api/documents';
+            
+            fetch(url)
+                .then(r => {
+                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    return r.json();
+                })
+                .then(documents => {
+                    // Only update if count changed
+                    if (allDocuments.length !== documents.length) {
+                        allDocuments = documents;
+                        updateStats(documents);
+                        filterDocuments(searchInput.value, currentFilter);
+                    } else {
+                        // Check if any files were modified (compare by path and modified time)
+                        const currentPaths = new Set(allDocuments.map(d => d.path));
+                        const newPaths = new Set(documents.map(d => d.path));
+                        
+                        // If paths differ, update
+                        if (currentPaths.size !== newPaths.size || 
+                            [...currentPaths].some(p => !newPaths.has(p))) {
+                            allDocuments = documents;
+                            updateStats(documents);
+                            filterDocuments(searchInput.value, currentFilter);
+                        }
+                    }
+                })
+                .catch(e => {
+                    console.error('Auto-refresh error:', e);
+                });
+        }
+
+        // Start auto-refresh (only when page is visible)
+        autoRefreshInterval = setInterval(refreshDocuments, 30000);
+        
+        // Pause refresh when page is hidden
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                if (autoRefreshInterval) {
+                    clearInterval(autoRefreshInterval);
+                    autoRefreshInterval = null;
+                }
+            } else {
+                if (!autoRefreshInterval) {
+                    autoRefreshInterval = setInterval(refreshDocuments, 30000);
+                }
+            }
+        });
+
+        // Load documents
+        function loadDocuments() {
+            const dir = getCurrentDirectory();
+            const url = dir ? `/api/documents?dir=${encodeURIComponent(dir)}` : '/api/documents';
+            
+            fetch(url)
+                .then(r => {
+                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    return r.json();
+                })
+                .then(documents => {
+                    allDocuments = documents;
+                    updateStats(documents);
+                    renderDocuments(documents);
+                    updateBreadcrumb();
+                })
+                .catch(e => {
+                    documentsDiv.innerHTML = `
+                        <div class="error">
+                            <div class="error-icon">⚠️</div>
+                            <h3>Error loading documents</h3>
+                            <p>${escapeHtml(e.message)}</p>
+                        </div>
+                    `;
+                    documentsCount.textContent = 'Error';
+                });
+        }
+
+        loadDocuments();
+    </script>
+</body>
+</html>
